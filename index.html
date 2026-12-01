@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOTO Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: plain-spoken safety trainer, shop-floor serious but game-like.
+IDEA: a conveyor MCP on the plant floor you actually lock out, with your meter and kit beside it.
+PICTURE: the floor scene itself: incline conveyor, PB station, MCP-101 (opens to test points), UPS, air drop.
+COLOUR and TYPE: concrete ground, ANSI-61 panel grey, LOTO red as the accent, safety yellow for warnings; Archivo wide + a meter LCD face.
+LAYOUT: modest title, scene full width, then meter | kit | procedure in three columns that stack under 900px.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e2,#15171a);--card:light-dark(#fbfaf7,#1f2226);--ink:light-dark(#16191c,#ecebe6);--mute:light-dark(#5b6168,#9aa1a8);--line:light-dark(#cfcbc2,#33383e);--floor:light-dark(#d6d2c9,#23262a);--red:#c8102e;--yel:#f2c200;--grn:#1f8a4c;--ok:light-dark(#17703f,#4cc985)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{padding:22px max(4vw,16px) 10px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;max-width:1320px;margin:auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0;font-stretch:115%;font-weight:800;text-wrap:balance}
+h1 b{color:var(--red)}
+header p{margin:6px 0 0;color:var(--mute);max-width:68ch;font-size:15px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}
+select,button{font:inherit;font-size:15px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.go{background:var(--grn);border-color:var(--grn);color:#fff;font-weight:700}
+button[disabled]{opacity:.45;cursor:not-allowed}
+main{max-width:1320px;margin:auto;padding:0 max(4vw,16px) 40px}
+.scene{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.scene svg{display:block;width:100%;height:auto}
+.hint{display:flex;gap:10px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);font-weight:600}
+.hint i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--yel);color:#1b1e21;display:grid;place-items:center;font-style:normal;font-weight:800}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:17px;margin:0 0 10px;font-stretch:112%}
+.lcd{background:#9fb39a;color:#1d2a1d;border-radius:10px;padding:10px 14px;font-family:"Share Tech Mono",monospace;box-shadow:inset 0 2px 6px #0004}
+.lcd .v{font-size:clamp(38px,5vw,52px);line-height:1;text-align:right;white-space:nowrap}
+.lcd .s{display:flex;justify-content:space-between;font-size:14px}
+.meterbody{background:#2a2e33;border-radius:16px;padding:12px;border:3px solid var(--yel)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.seg button{background:#3a3f45;color:#eee;border-color:#555}
+.seg button[aria-pressed=true]{background:var(--yel);color:#1b1e21;border-color:var(--yel);font-weight:700}
+.leads{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;color:#ddd;font-size:14px}
+.leads span{background:#1d2024;border-radius:6px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leads .r{border-left:5px solid var(--red)}.leads .k{border-left:5px solid #888}
+.pu{margin-top:12px;border:1px dashed var(--line);border-radius:10px;padding:10px}
+.pu p{margin:0 0 8px;font-size:14px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1 1 auto}
+.tools{display:grid;gap:6px}
+.tools label{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.tools input{width:18px;height:18px;accent-color:var(--red)}
+.tools label:has(input:checked){border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.sw{width:18px;height:14px;border-radius:3px;flex:none}
+.stack{display:grid;gap:8px;margin-top:12px}
+ol.steps{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
+ol.steps li{display:flex;gap:8px;align-items:baseline}
+ol.steps li::before{content:"";flex:none;width:14px;height:14px;border-radius:3px;border:2px solid var(--line);transform:translateY(2px)}
+ol.steps li.d{color:var(--mute)}ol.steps li.d::before{background:var(--ok);border-color:var(--ok)}
+.log{margin-top:12px;max-height:230px;overflow:auto;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+.log div{padding:3px 0;border-bottom:1px solid var(--line)}
+.log .bad{color:var(--red);font-weight:600}.log .ok{color:var(--ok)}.log .warn{color:light-dark(#8a6400,var(--yel))}
+.clock{font-size:13px;color:var(--mute);margin-top:8px}
+.modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:9}
+.modal.on{display:grid}
+.sheet{background:var(--card);color:var(--ink);border-radius:14px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:22px;border-top:8px solid var(--red)}
+.sheet.pass{border-top-color:var(--ok)}
+.sheet h3{font-size:28px;line-height:1.1;margin:0 0 6px;font-stretch:112%}
+.sheet table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.sheet td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.sheet td:last-child{text-align:right;font-weight:700;white-space:nowrap}
+.y{color:var(--ok)}.n{color:var(--red)}
+.sheet input{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;width:100%;background:var(--bg);color:var(--ink)}
+.fine{font-size:13px;color:var(--mute)}
+svg .hot{cursor:pointer}
+svg .lbl{font:600 13px Archivo,sans-serif;fill:var(--ink)}
+svg .eq{font:700 13px Archivo,sans-serif;fill:#1b1e21}
+svg .sm{font:600 11px Archivo,sans-serif}
+.belt{stroke-dasharray:12 10}
+.run .belt{animation:mv .5s linear infinite}
+@keyframes mv{to{stroke-dashoffset:-22}}
+@media (prefers-reduced-motion:reduce){.run .belt{animation:none}}
+@media(max-width:900px){.deck{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1>LOTO trainer: <b>CV-101</b> conveyor drive</h1>
+  <p>Lock out a 480 V conveyor, bleed off its stored energy, and prove zero energy with your meter (test on a known source, test each point, test the source again). Scored against TREW's Appendix G audit items.</p>
+ </div>
+ <div class="ctl">
+  <select id="mode" aria-label="Difficulty"><option value="std">Standard (hints on)</option><option value="exp">Expert (no hints, hidden faults)</option></select>
+  <button id="reset">Restart</button>
+ </div>
+</header>
+<main>
+ <div class="scene" id="sceneWrap">
+  <svg id="sc" viewBox="0 0 960 560" role="img" aria-label="Plant floor: conveyor CV-101, push-button station, motor control panel MCP-101, UPS control power, and air drop"></svg>
+  <div class="hint" id="hintBar"><i>?</i><span id="hint"></span></div>
+ </div>
+ <div class="deck">
+  <section class="card">
+   <h2>Your meter</h2>
+   <div class="meterbody">
+    <div class="lcd"><div class="s"><span id="lcdMode">OFF</span><span id="lcdPair">no leads</span></div><div class="v" id="lcdV">----</div></div>
+    <div class="seg" role="group" aria-label="Meter function">
+     <button data-m="off" aria-pressed="true">OFF</button><button data-m="ac" aria-pressed="false">V~ AC</button><button data-m="dc" aria-pressed="false">V⎓ DC</button>
+    </div>
+    <div class="leads"><span class="r" id="ldR">Red: —</span><span class="k" id="ldK">Black: —</span></div>
+   </div>
+   <div class="pu">
+    <p>Proving unit on your tool cart: a known 240 V source to check your meter on before and after testing.</p>
+    <div class="row"><button data-t="PU+" class="tp2">PU +</button><button data-t="PU-" class="tp2">PU −</button></div>
+   </div>
+   <div class="row" style="margin-top:10px"><button id="clr">Clear leads</button><button id="spare">Swap in spare meter</button></div>
+   <div class="clock" id="clock"></div>
+  </section>
+  <section class="card">
+   <h2>Your kit</h2>
+   <div class="tools" role="radiogroup" aria-label="Tool in hand">
+    <label><input type="radio" name="tool" value="hand" checked> Hand (operate / remove)</label>
+    <label><input type="radio" name="tool" value="red"><span class="sw" style="background:var(--red)"></span> Your red TREW lock + tag</label>
+    <label><input type="radio" name="tool" value="tag"><span class="sw" style="background:#fff;border:1px solid #999"></span> Danger tag only</label>
+    <label><input type="radio" name="tool" value="blue"><span class="sw" style="background:#1d5fbf"></span> Dave's blue lock (borrowed)</label>
+   </div>
+   <div class="stack">
+    <button id="ppe">Put on PPE (gloves + face shield)</button>
+    <button id="notify">Notify affected employees</button>
+    <button id="begin" class="pri">Begin servicing</button>
+    <button id="done" class="go" hidden>Work complete: start restore</button>
+    <button id="clear" hidden>Area clear: tools out, guards on, people clear</button>
+   </div>
+  </section>
+  <section class="card">
+   <h2>Procedure</h2>
+   <ol class="steps" id="steps"></ol>
+   <div class="log" id="log" aria-live="polite"></div>
+  </section>
+ </div>
+ <p class="fine" style="margin-top:14px">Training simulation with made-up equipment values. It doesn't replace TREW's annual Lockout Periodic Inspection Audit, which an authorized employee has to observe on real equipment.</p>
+</main>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const SPEED=10,TAU=90;
+const REQ=[['T1|T2','ac'],['T2|T3','ac'],['T1|T3','ac'],['GND|T1','ac'],['GND|T2','ac'],['GND|T3','ac'],['DC+|DC-','dc'],['TB1|TB2','ac'],['GND|TB1','ac']];
+const nice=k=>k.split('|').map(x=>x.replace('DC-','DC−').replace('PU-','PU−')).join(' to ');
+const key=(a,b)=>[a,b].sort().join('|');
+let S,seqN=0,t0=Date.now();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function fresh(){const exp=$('#mode').value==='exp';t0=Date.now();
+ return{exp,phase:'lockout',running:true,notified:false,ppe:false,normalStop:false,disc:'on',ups:'on',valve:'open',psi:90,dump:false,pinned:false,door:false,
+ bus:650,offT:null,simT:0,locks:{disc:[],ups:[],air:[]},tryStart:false,tryNeutral:false,tryEver:false,upsLockedEver:false,
+ meterOk:exp?Math.random()<.4:true,mode:'off',red:null,black:null,ghost:0,checks:{},proves:[],mist:{},log:[],
+ clear:false,rNotify:false,serviced:false,isoOK:false,ldlOK:false}}
+
+const has=p=>S.locks[p].includes('red');
+const blocked=p=>S.locks[p].some(k=>k!=='tag');
+function log(t,c=''){S.log.unshift({t,c});S.log=S.log.slice(0,80);}
+function mistake(id,t,pts){if(S.mist[id])return;S.mist[id]={t,pts};log('✗ '+t,'bad');}
+const iso=()=>S.disc==='off'&&has('disc')&&S.ups==='off'&&has('ups')&&S.valve==='closed'&&has('air');
+
+function shutdownCheck(){if(S.phase==='lockout'&&!S.notified)mistake('notify','Shut down before notifying affected employees.',10);}
+function resetVerify(why){if(S.tryStart||Object.keys(S.checks).length||S.proves.length){S.checks={};S.proves=[];S.tryStart=false;S.tryNeutral=false;log(why+' Verification reset: try-start and test again.','warn');}}
+
+/* ---- electrical model ---- */
+function node(x){const P=(m,d)=>({re:m*Math.cos(d*Math.PI/180),im:m*Math.sin(d*Math.PI/180),dc:0}),on=S.disc==='on';
+ switch(x){case'L1':return P(277,0);case'L2':return P(277,-120);case'L3':return P(277,120);
+ case'T1':return P(on?277:0,0);case'T2':return P(on?277:0,-120);case'T3':return P(on?277:0,120);
+ case'DC+':return{re:0,im:0,dc:S.bus/2};case'DC-':return{re:0,im:0,dc:-S.bus/2};
+ case'TB1':return P(S.ups==='on'?120:0,0);default:return P(0,0);}}
+function raw(a,b,m){if(a===b)return 0;const pu=x=>x[0]==='P';
+ if(pu(a)||pu(b)){if(pu(a)&&pu(b))return m==='dc'?(a==='PU+'?240:-240):240;return 0;}
+ const A=node(a),B=node(b);return m==='dc'?A.dc-B.dc:Math.hypot(A.re-B.re,A.im-B.im);}
+const read=()=>S.meterOk?raw(S.red,S.black,S.mode):0;
+
+/* ---- measurement events ---- */
+function evaluate(silent){
+ if(!S.red||!S.black||S.mode==='off')return;
+ const v=read(),k=key(S.red,S.black),av=Math.abs(v);
+ if(k==='PU+|PU-'){if(silent)return;
+  if(!S.meterOk){S.faultSeen=true;log('Proving unit reads 0.0 V. This meter or its leads are bad, so don\'t trust any reading from it.','bad');}
+  else{S.proves.push(++seqN);log('Proving unit reads 240 V: meter proven.','ok');}return;}
+ const req=REQ.find(r=>r[0]===k);
+ if(!req){if(!silent&&(k.includes('L1')||k.includes('L2')||k.includes('L3'))&&S.meterOk)log(`${nice(k)}: ${av.toFixed(0)} V. The line side of DS-101 stays live even with the disconnect OFF.`,'warn');
+  else if(!silent)log(`${nice(k)}: ${av.toFixed(1)} V (not a required test point).`);return;}
+ if(req[1]!==S.mode){if(!silent)log(`${nice(k)} needs the ${req[1]==='dc'?'V⎓ DC':'V~ AC'} setting. A reading in the wrong mode proves nothing.`,'warn');return;}
+ if(S.phase!=='lockout')return;
+ if(av<30){if(S.checks[k]&&silent)return;S.checks[k]={seq:++seqN,faulty:!S.meterOk};if(!silent||true)log(`${nice(k)}: ${av.toFixed(1)} V, dead.`,'ok');}
+ else{delete S.checks[k];if(!silent)log(`LIVE: ${av.toFixed(0)} V ${S.mode==='dc'?'DC':'AC'} on ${nice(k)}!`,'bad');}
+}
+
+/* ---- actions ---- */
+function act(a,t){const tool=$('input[name=tool]:checked').value;
+ if(S.phase==='done')return;
+ const lockable={disc:1,ups:1,air:1};
+ if(lockable[a]&&tool!=='hand'){applyLock(a,tool);return render();}
+ switch(a){
+ case'start':
+  if(S.phase==='restore'){
+   if(S.pinned){mistake('r-pin','Pressed START with the gravity block still in the incline carriage.',5);break;}
+   if(S.disc==='on'&&S.ups==='on'&&S.valve==='open'){S.running=true;S.phase='done';log('CV-101 is back in service.','ok');render();return results();}
+   log('START pressed but CV-101 isn\'t fully re-energized yet.','warn');break;}
+  if(S.phase==='service'){log('Never press START while equipment is being serviced under LOTO.','bad');break;}
+  if(S.disc==='off'){
+   if(!iso()){log('Try-start does nothing yet: lock out every energy source first, then try it.','warn');break;}
+   S.tryStart=S.tryEver=true;S.tryNeutral=false;log('Try-start: START pressed, no motion. Main power is isolated. Now press STOP to return the controls to off.','ok');}
+  else if(S.ups==='off')log('START pressed: no control power, nothing happens.');
+  else if(!S.running){S.running=true;log('Conveyor restarted.','warn');}
+  break;
+ case'stop':
+  if(S.running){shutdownCheck();S.running=false;if(S.phase==='lockout'&&S.disc==='on')S.normalStop=true;log('Conveyor stopped from PB-101 (normal stop).','ok');}
+  else if(S.tryStart){S.tryNeutral=true;log('Controls returned to off.','ok');}
+  else log('STOP pressed. Conveyor already stopped.');break;
+ case'disc':
+  if(blocked('disc')){log(S.phase==='lockout'?'That\'s locked. Locks come off only when the work is done.':'Remove the lock before operating the disconnect.','warn');break;}
+  if(S.disc==='on'){shutdownCheck();if(S.running){mistake('underload','Opened the disconnect under load. Use the normal STOP first.',10);S.running=false;}
+   S.disc='off';S.offT=S.simT;log('DS-101 OFF.');}
+  else{if(S.door){log('Interlock: close the MCP door before turning the disconnect ON.','warn');break;}
+   if(S.phase==='restore'&&!S.rNotify)mistake('r-notify','Re-energized without notifying affected employees.',10);
+   S.disc='on';S.offT=null;S.bus=650;log('DS-101 ON.');if(S.phase==='lockout')resetVerify('Main power restored.');}
+  break;
+ case'ups':
+  if(blocked('ups')){log('The UPS breaker is locked.','warn');break;}
+  if(S.ups==='on'){shutdownCheck();if(S.running){mistake('upsrun','Cut control power with the conveyor running. That isn\'t a normal shutdown.',10);S.running=false;}S.ups='off';log('UPS breaker CP-101 OFF: 120 V control power removed.');}
+  else{if(S.phase==='restore'&&!S.rNotify)mistake('r-notify','Re-energized without notifying affected employees.',10);S.ups='on';log('UPS breaker ON.');if(S.phase==='lockout')resetVerify('Control power restored.');}
+  break;
+ case'air':
+  if(blocked('air')){log('The air valve is locked.','warn');break;}
+  if(S.valve==='open'){S.valve='closed';log('Air isolation valve AV-101 closed. The line downstream is still pressurized.');}
+  else{if(S.phase==='restore'&&!S.rNotify)mistake('r-notify','Re-energized without notifying affected employees.',10);S.valve='open';S.psi=90;S.dump=false;log('AV-101 open. Air restored to 90 psi.');if(S.phase==='lockout')resetVerify('Air restored.');}
+  break;
+ case'dump':
+  if(S.valve==='open'){log('Air is still feeding through AV-101. Close and lock it first, then bleed.','warn');break;}
+  S.dump=!S.dump;log(S.dump?'Bleed valve open, venting trapped air.':'Bleed valve closed.');break;
+ case'pin':
+  if(S.phase==='restore'){if(!S.clear)mistake('r-clear','Started removing LOTO devices before confirming the area was clear.',10);if(S.pinned){S.pinned=false;log('Gravity block removed from the incline carriage.','ok');}break;}
+  if(S.running){log('Stop the conveyor before blocking the carriage.','warn');break;}
+  S.pinned=!S.pinned;log(S.pinned?'Incline carriage pinned: gravity blocked.':'Gravity block removed.',S.pinned?'ok':'warn');if(!S.pinned)resetVerify('Gravity block removed.');break;
+ case'door':
+  if(!S.door&&S.disc==='on'){log('Interlock: the MCP door won\'t open with DS-101 ON.','warn');break;}
+  if(!S.door&&!S.ppe)mistake('ppe','Exposed live parts without PPE. The line side is always energized.',10);
+  S.door=!S.door;log(S.door?'MCP-101 door open. Test points are exposed.':'MCP-101 door closed.');
+  if(!S.door){S.red=S.red&&S.red[0]==='P'?S.red:null;S.black=S.black&&S.black[0]==='P'?S.black:null;}
+  break;
+ case'tp':
+  if(!S.ppe)mistake('ppe','Exposed live parts without PPE. The line side is always energized.',10);
+  if(!S.red||S.black){S.red=t;S.black=null;}else S.black=t;
+  S.ghost=Math.random()*.3;evaluate(false);break;
+ }
+ render();}
+
+function applyLock(p,tool){
+ if(S.phase!=='lockout'){log('You\'re restoring. Select Hand to remove your locks.','warn');return;}
+ const off=p==='disc'?S.disc==='off':p==='ups'?S.ups==='off':S.valve==='closed';
+ const nm={disc:'DS-101',ups:'the UPS breaker',air:'AV-101'}[p];
+ if(!off){log(`Isolate ${nm} first. Locks go on in the OFF/closed position.`,'warn');return;}
+ if(S.locks[p].includes(tool)){log('That\'s already on there.');return;}
+ S.locks[p].push(tool);
+ if(tool==='red'){log(`Your red lock and tag are on ${nm}.`,'ok');if(p==='ups')S.upsLockedEver=true;}
+ if(tool==='tag')mistake('tagonly','Hung a tag without a lock. At TREW, tagout alone isn\'t acceptable isolation.',10);
+ if(tool==='blue')mistake('blue','Used a coworker\'s lock. You have to apply your own lock and keep the key yourself.',10);
+}
+function removeLocks(p){if(!S.clear)mistake('r-clear','Started removing LOTO devices before confirming the area was clear.',10);
+ const had=S.locks[p].length;S.locks[p]=[];if(had)log('Lock and tag removed.','ok');}
+
+/* ---- phase buttons ---- */
+function begin(){
+ const need=[];
+ if(S.running)need.push('The conveyor is still running.');
+ if(!(S.disc==='off'&&has('disc')))need.push('Main disconnect DS-101 isn\'t OFF with your red lock on it.');
+ if(!(S.ups==='off'&&has('ups')))need.push('Backup control power (UPS CP-101) isn\'t OFF and locked, so 120 V stays on the control terminals.');
+ if(!(S.valve==='closed'&&has('air')))need.push('Air valve AV-101 isn\'t closed and locked.');
+ if(S.psi>1)need.push(`Air hasn't been bled: ${S.psi.toFixed(0)} psi is still on the diverter cylinder.`);
+ if(!S.pinned)need.push('The incline carriage isn\'t blocked, so gravity can still move it.');
+ if(!S.tryStart)need.push('No try-start done to prove the conveyor won\'t run.');
+ const miss=REQ.filter(([k])=>!S.checks[k]);
+ if(miss.length)need.push('Not verified dead: '+miss.map(([k])=>nice(k)).join(', ')+'.');
+ if(Object.values(S.checks).some(c=>c.faulty))need.push(`Your "dead" readings came from a faulty meter. The DC bus was actually at ${S.bus.toFixed(0)} V.`);
+ if(!miss.length){const sq=Object.values(S.checks).map(c=>c.seq),f=Math.min(...sq),l=Math.max(...sq);
+  if(!S.proves.some(p=>p<f))need.push('Meter wasn\'t proven on a known source BEFORE testing.');
+  if(!S.proves.some(p=>p>l))need.push('Meter wasn\'t re-proven AFTER testing.');}
+ if(need.length){mistake('early','Tried to begin servicing before zero energy was verified.',25);
+  sheet(false,`<h3>Stop: not safe to work</h3><p>If you put your hands in now:</p><ul>${need.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p class="fine">This counts as a critical audit failure. Fix these and try again.</p><div class="row"><button class="pri" id="back">Back to the panel</button></div>`);
+  $('#back').onclick=()=>$('#modal').classList.remove('on');render();return;}
+ if(S.tryStart&&!S.tryNeutral)mistake('neutral','Left the controls in START after the try-start without pressing STOP.',5);
+ S.phase='service';S.serviced=true;S.isoOK=true;S.ldlOK=true;S.red=S.black=null;
+ log('Zero energy verified. Service work in progress.','ok');render();}
+
+/* ---- results ---- */
+function results(){
+ const M=S.mist,pts=Object.values(M).reduce((a,m)=>a+m.pts,0),score=Math.max(0,100-pts),crit=!!M.early,pass=!crit&&score>=80;
+ const rows=[
+  ['Proper notification given to all affected employees?',S.notified&&!M.notify&&S.rNotify&&!M['r-notify']],
+  ['Equipment shut down according to standard procedures?',S.normalStop&&!M.underload&&!M.upsrun],
+  ['Each energy source isolated and locks properly applied?',S.isoOK&&!M.tagonly&&!M.blue],
+  ['All stored energy dissipated (air, DC bus, gravity)?',S.serviced],
+  ['Attempted restart before servicing?',S.tryEver],
+  ['Backup power properly locked out?',S.upsLockedEver],
+  ['Employee\'s locks red and TREW issued?',!M.tagonly&&!M.blue],
+  ['Meter checked on a known source before and after testing?',S.ldlOK]];
+ const mins=Math.round((Date.now()-t0)/60000);
+ let best=null;try{best=+localStorage.getItem('loto-best')||null;if(pass&&(!best||score>best))localStorage.setItem('loto-best',score);}catch(e){}
+ const html=`<h3>${pass?'Pass':'Not yet'}: ${score}/100</h3><p class="fine">${S.exp?'Expert':'Standard'} mode · about ${mins} min${best?` · best pass ${best}`:''}</p>
+ <table>${rows.map(([q,y])=>`<tr><td>${esc(q)}</td><td class="${y?'y':'n'}">${y?'Yes':'No'}</td></tr>`).join('')}</table>
+ ${Object.keys(M).length?`<p><b>Comments</b></p><ul>${Object.values(M).map(m=>`<li>${esc(m.t)} (−${m.pts})</li>`).join('')}</ul>`:'<p>No deficiencies noted.</p>'}
+ <label for="nm" class="fine">Your name for the practice log</label><input id="nm" autocomplete="name">
+ <div class="row" style="margin-top:12px"><button id="cp">Copy practice log</button><button class="pri" id="again">Run it again</button></div>
+ <p class="fine" style="margin-top:10px">Practice record only. It doesn't replace the Appendix G audit observed by an authorized employee.</p>`;
+ sheet(pass,html);
+ $('#again').onclick=()=>{$('#modal').classList.remove('on');restart();};
+ $('#cp').onclick=async()=>{const txt=[`LOTO trainer practice log: CV-101 (${S.exp?'Expert':'Standard'})`,`Name: ${$('#nm').value||'-'}`,`Date: ${new Date().toLocaleString()}`,`Result: ${pass?'PASS':'NOT YET'} ${score}/100`,...rows.map(([q,y])=>`${y?'[Yes]':'[No] '} ${q}`),...Object.values(M).map(m=>`- ${m.t}`),'Practice simulation only; not a substitute for the observed annual audit.'].join('\n');
+  try{await navigator.clipboard.writeText(txt);$('#cp').textContent='Copied';}catch(e){$('#cp').textContent='Copy blocked by browser';}};}
+function sheet(pass,html){$('#sheet').className='sheet'+(pass?' pass':'');$('#sheet').innerHTML=html;$('#modal').classList.add('on');}
+
+/* ---- drawing ---- */
+function lk(x,y,k){
+ if(k==='tag')return`<g transform="translate(${x},${y})"><rect x="2" y="0" width="16" height="26" rx="2" fill="#fff" stroke="#999"/><rect x="2" y="0" width="16" height="7" fill="${'#c8102e'}"/><circle cx="10" cy="3" r="1.6" fill="#fff"/></g>`;
+ const c=k==='red'?'#c8102e':'#1d5fbf';
+ return`<g transform="translate(${x},${y})"><path d="M5 8 V4 a5 5 0 0 1 10 0 V8" fill="none" stroke="#9aa0a6" stroke-width="2.6"/><rect x="2" y="8" width="16" height="14" rx="2.5" fill="${c}"/><rect x="6" y="11" width="8" height="3" rx="1" fill="#fff6"/>${k==='red'?`<rect x="4" y="22" width="12" height="16" rx="1.5" fill="#fff" stroke="#999"/><rect x="4" y="22" width="12" height="5" fill="#c8102e"/>`:''}</g>`;}
+const locksAt=(p,x,y)=>S.locks[p].map((k,i)=>lk(x+i*22,y,k)).join('');
+function tp(id,x,y,lab,fill='#f4efe4'){const r=S.red===id,b=S.black===id;
+ return`<g class="hot" data-act="tp" data-t="${id}" tabindex="0" role="button" aria-label="Test point ${lab}">${r||b?`<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="${r?'#c8102e':'#111'}" stroke-width="4"/>`:''}<circle cx="${x}" cy="${y}" r="12" fill="${fill}" stroke="#333" stroke-width="1.5"/><text x="${x}" y="${y+3.5}" text-anchor="middle" class="sm" fill="#1b1e21">${lab}</text></g>`;}
+function scene(){
+ const s=S,ang=-30.4,psiA=-135+270*(Math.min(s.psi,120)/120),live=s.bus>50;
+ let h=`<rect x="0" y="470" width="960" height="90" fill="var(--floor)"/>
+ <path d="M372 316 V528 H870 V60" fill="none" stroke="#7d8b99" stroke-width="3" stroke-dasharray="6 5"/>
+ <g class="${s.running?'run':''}">
+  <line x1="117" y1="425" x2="117" y2="500" stroke="#555" stroke-width="6"/><line x1="245" y1="350" x2="245" y2="500" stroke="#555" stroke-width="6"/><line x1="380" y1="316" x2="380" y2="500" stroke="#555" stroke-width="6"/>
+  <g transform="translate(40,470) rotate(${ang})"><rect x="0" y="-16" width="338" height="32" rx="16" fill="#3a3f44"/><line class="belt" x1="14" y1="-12" x2="324" y2="-12" stroke="#a9b0b6" stroke-width="3"/><circle cx="16" cy="0" r="9" fill="#777"/><circle cx="322" cy="0" r="9" fill="#777"/></g>
+  <rect x="322" y="284" width="80" height="32" rx="6" fill="#3a3f44"/><line class="belt" x1="330" y1="288" x2="396" y2="288" stroke="#a9b0b6" stroke-width="3"/>
+ </g>
+ <rect x="352" y="258" width="38" height="16" rx="3" fill="#aab4bd" stroke="#555"/><rect x="360" y="274" width="6" height="10" fill="#555"/>
+ <text x="392" y="248" text-anchor="end" class="lbl">Diverter (air)</text>
+ <rect x="14" y="452" width="54" height="40" rx="5" fill="#2f5d8a"/><text x="41" y="477" text-anchor="middle" class="eq" fill="#fff" style="fill:#fff">M</text>
+ <text x="14" y="512" class="lbl">MTR-101</text>
+ <text x="16" y="545" class="lbl">CV-101: ${s.running?'RUNNING':'stopped'}</text>
+ <g class="hot" data-act="pin" tabindex="0" role="button" aria-label="Incline carriage gravity block">
+  <circle cx="185" cy="385" r="17" fill="#ccc" stroke="#333" stroke-width="2"/><circle cx="185" cy="385" r="6" fill="#333"/>
+  ${s.pinned?`<rect x="160" y="380" width="50" height="10" rx="3" fill="var(--yel)" stroke="#333"/>`:''}
+ </g>
+ <text x="126" y="458" class="lbl">Carriage${s.pinned?' (pinned)':''}</text>
+ <line x1="195" y1="200" x2="195" y2="370" stroke="#666" stroke-width="6"/>
+ <rect x="145" y="112" width="100" height="92" rx="8" fill="#b8bdc1" stroke="#555"/>
+ <text x="195" y="104" text-anchor="middle" class="lbl">PB-101</text>
+ <g class="hot" data-act="start" tabindex="0" role="button" aria-label="START button"><circle cx="172" cy="150" r="16" fill="#1f8a4c" stroke="#123"/></g>
+ <g class="hot" data-act="stop" tabindex="0" role="button" aria-label="STOP button"><circle cx="218" cy="150" r="16" fill="#c8102e" stroke="#311"/></g>
+ <text x="172" y="188" text-anchor="middle" class="eq sm">START</text><text x="218" y="188" text-anchor="middle" class="eq sm">STOP</text>`;
+ // MCP
+ if(!s.door){
+  h+=`<g class="hot" data-act="door" tabindex="0" role="button" aria-label="MCP-101 door (closed)"><rect x="430" y="50" width="252" height="420" rx="6" fill="#a9afb4" stroke="#555"/><rect x="440" y="60" width="232" height="400" rx="4" fill="#b8bdc1" stroke="#7c8287"/>
+  <text x="556" y="104" text-anchor="middle" class="eq" style="font-size:22px">MCP-101</text><text x="556" y="126" text-anchor="middle" class="eq">480 VAC · 3 phase</text>
+  <rect x="471" y="150" width="170" height="74" rx="4" fill="var(--yel)" stroke="#1b1e21" stroke-width="2"/><path d="M486 196 l14 -26 l14 26 z" fill="#1b1e21"/><text x="500" y="192" text-anchor="middle" class="sm" fill="var(--yel)">!</text>
+  <text x="522" y="176" class="eq">WARNING</text><text x="522" y="194" class="eq sm">Arc flash &amp; shock</text><text x="522" y="210" class="eq sm">PPE required</text>
+  <rect x="660" y="230" width="8" height="40" rx="2" fill="#6f757a"/>
+  <text x="556" y="432" text-anchor="middle" class="eq sm">Click the door to open it</text><text x="556" y="448" text-anchor="middle" class="eq sm">Interlocked with DS-101</text></g>`;
+ }else{
+  h+=`<rect x="430" y="50" width="252" height="420" rx="6" fill="#a9afb4" stroke="#555"/><rect x="440" y="60" width="232" height="400" fill="#e4dfd2"/>
+  <g class="hot" data-act="door" tabindex="0" role="button" aria-label="Close MCP-101 door"><polygon points="440,60 396,84 396,446 440,460" fill="#9aa0a5" stroke="#555"/><text x="418" y="270" text-anchor="middle" class="eq sm" transform="rotate(-90 418 270)">close door</text></g>
+  ${[500,555,610].map(x=>`<line x1="${x}" y1="60" x2="${x}" y2="80" stroke="#222" stroke-width="3"/><line x1="${x}" y1="190" x2="${x-([500,555,610].indexOf(x))*5}" y2="215" stroke="#222" stroke-width="3"/>`).join('')}
+  <rect x="470" y="98" width="170" height="70" rx="4" fill="#2b2f33"/><text x="555" y="128" text-anchor="middle" class="sm" fill="#fff">DS-101 ${s.disc==='on'?'(closed)':'(open)'}</text><text x="555" y="146" text-anchor="middle" class="sm" fill="#cfd3d6">line above · load below</text>
+  ${tp('L1',500,86,'L1')}${tp('L2',555,86,'L2')}${tp('L3',610,86,'L3')}
+  ${tp('T1',500,182,'T1')}${tp('T2',555,182,'T2')}${tp('T3',610,182,'T3')}
+  <rect x="465" y="215" width="142" height="175" rx="6" fill="#1f2328"/><text x="480" y="240" class="sm" fill="#fff">VFD-101</text>
+  <circle cx="588" cy="236" r="7" fill="${live?'#ff3b3b':'#444'}"/><text x="588" y="256" text-anchor="middle" class="sm" fill="#bbb">CHG</text>
+  <text x="480" y="282" class="sm" fill="var(--yel)">Wait 5 min after</text><text x="480" y="297" class="sm" fill="var(--yel)">power removal</text>
+  ${tp('DC+',500,352,'DC+')}${tp('DC-',560,352,'DC−')}
+  <rect x="622" y="215" width="42" height="190" rx="4" fill="#cdc6b4" stroke="#8a826e"/><text x="643" y="232" text-anchor="middle" class="eq sm">TB</text>
+  ${tp('TB1',643,258,'1')}${tp('TB2',643,302,'2')}${tp('GND',643,356,'G','#7fc79a')}
+  <text x="643" y="425" text-anchor="middle" class="eq sm">1 = 120 V ctrl</text>`;
+ }
+ // flange disconnect handle
+ h+=`<g class="hot" data-act="disc" tabindex="0" role="button" aria-label="DS-101 disconnect handle, ${s.disc}"><rect x="682" y="218" width="36" height="96" rx="4" fill="#6f757a" stroke="#444"/>
+  ${s.disc==='on'?`<rect x="693" y="224" width="14" height="52" rx="4" fill="#c8102e"/>`:`<rect x="693" y="262" width="52" height="14" rx="4" fill="#c8102e"/>`}
+  <circle cx="700" cy="269" r="7" fill="#222"/><text x="700" y="304" text-anchor="middle" class="sm" fill="#fff">${s.disc==='on'?'ON':'OFF'}</text></g>
+  ${locksAt('disc',688,320)}<text x="700" y="210" text-anchor="middle" class="lbl">DS-101</text>`;
+ // UPS
+ h+=`<rect x="730" y="60" width="92" height="178" rx="6" fill="#b8bdc1" stroke="#555"/><text x="776" y="82" text-anchor="middle" class="eq">CP-101</text><text x="776" y="98" text-anchor="middle" class="eq sm">UPS</text>
+ <g class="hot" data-act="ups" tabindex="0" role="button" aria-label="UPS breaker, ${s.ups}"><rect x="760" y="108" width="32" height="64" rx="3" fill="#2b2f33"/>
+  <rect x="767" y="${s.ups==='on'?114:144}" width="18" height="22" rx="2" fill="#e9e9e9"/><text x="776" y="190" text-anchor="middle" class="eq sm">${s.ups==='on'?'ON':'OFF'}</text></g>
+ ${locksAt('ups',752,244)}
+ ${s.exp?'':`<text x="776" y="212" text-anchor="middle" class="eq sm">backup</text><text x="776" y="226" text-anchor="middle" class="eq sm">120 V ctrl</text>`}`;
+ // Air
+ h+=`<rect x="864" y="30" width="12" height="270" fill="#8c98a3"/>
+ <g class="hot" data-act="air" tabindex="0" role="button" aria-label="Air isolation valve AV-101, ${s.valve}"><rect x="856" y="92" width="28" height="26" rx="4" fill="#c9a227" stroke="#555"/>
+  ${s.valve==='open'?`<rect x="866" y="60" width="9" height="36" rx="3" fill="#c8102e"/>`:`<rect x="880" y="100" width="42" height="9" rx="3" fill="#c8102e"/>`}</g>
+ <text x="884" y="56" class="lbl">AV-101</text>${locksAt('air',884,118)}
+ <circle cx="870" cy="196" r="27" fill="#f5f5f2" stroke="#555" stroke-width="3"/>
+ <path d="M${870+20*Math.cos((-225)*Math.PI/180)} ${196+20*Math.sin((-225)*Math.PI/180)} A20 20 0 1 1 ${870+20*Math.cos(45*Math.PI/180)} ${196+20*Math.sin(45*Math.PI/180)}" fill="none" stroke="#ccc" stroke-width="3"/>
+ <line id="needle" x1="870" y1="196" x2="870" y2="176" stroke="#c8102e" stroke-width="3" transform="rotate(${psiA} 870 196)"/><circle cx="870" cy="196" r="3" fill="#222"/>
+ <text id="psiT" x="902" y="200" class="lbl">${s.psi.toFixed(0)} psi</text>
+ <g class="hot" data-act="dump" tabindex="0" role="button" aria-label="Bleed valve, ${s.dump?'open':'closed'}"><rect x="852" y="262" width="36" height="24" rx="4" fill="${s.dump?'var(--yel)':'#9aa4ad'}" stroke="#444"/><text x="870" y="278" text-anchor="middle" class="eq sm">Bleed</text></g>
+ ${s.dump&&s.psi>1?`<path d="M892 268 q10 -6 20 0 M892 278 q12 -4 24 2" stroke="#9ab" fill="none" stroke-width="2"/>`:''}`;
+ return h;}
+
+const STEPS=[['Notify affected employees',()=>S.notified],['Normal shutdown at PB-101',()=>!S.running&&S.normalStop],['PPE on',()=>S.ppe],
+ ['Disconnect DS-101 off and locked',()=>S.disc==='off'&&has('disc')],['Backup UPS off and locked',()=>S.ups==='off'&&has('ups')],['Air valve closed and locked',()=>S.valve==='closed'&&has('air')],
+ ['Air bled to 0 psi',()=>S.psi<1],['Gravity blocked',()=>S.pinned],['Try-start, then STOP',()=>S.tryStart&&S.tryNeutral],
+ ['Meter proven on known source',()=>S.proves.length>0],[`Dead test: all ${REQ.length} points`,()=>REQ.every(([k])=>S.checks[k])],['Meter re-proven',()=>{const sq=Object.values(S.checks).map(c=>c.seq);return sq.length&&S.proves.some(p=>p>Math.max(...sq));}]];
+const RSTEPS=[['Area clear',()=>S.clear],['Gravity block removed',()=>!S.pinned],['All locks removed',()=>!S.locks.disc.length&&!S.locks.ups.length&&!S.locks.air.length],['Door closed',()=>!S.door],['Notify: re-energizing',()=>S.rNotify],['Energy restored and START',()=>S.phase==='done']];
+
+function hint(){const s=S;
+ if(s.phase==='lockout'){
+  if(!s.notified)return'Tell everyone affected that CV-101 is going down: press "Notify affected employees".';
+  if(s.running)return'Shut down the normal way: press STOP on push-button station PB-101.';
+  if(!s.ppe)return'Put on your PPE before you touch the panel.';
+  if(s.disc==='on')return'Turn main disconnect DS-101 OFF (the red handle on the side of the MCP).';
+  if(!has('disc'))return'Select "Your red TREW lock + tag", then click the disconnect handle.';
+  if(s.ups==='on')return'The control circuit has its own backup power. Switch the CP-101 UPS breaker OFF.';
+  if(!has('ups'))return'Lock the UPS breaker OFF with your red lock.';
+  if(s.valve==='open')return'Close air isolation valve AV-101 (the lever on the air drop, far right).';
+  if(!has('air'))return'Lock AV-101 closed with your red lock.';
+  if(s.psi>1)return'Bleed the trapped air: open the Bleed valve and watch the gauge fall to 0.';
+  if(!s.pinned)return'Block gravity: with Hand selected, click the incline carriage to pin it.';
+  if(!s.tryStart)return'Try-start: press START on PB-101. Nothing should move.';
+  if(!s.tryNeutral)return'Return the controls to off: press STOP.';
+  if(!s.door)return'Open the MCP door to get to the test points.';
+  const miss=REQ.filter(([k])=>!s.checks[k]);
+  if(!s.proves.length)return s.faultSeen?'That meter failed on the proving unit. Swap in the spare meter and prove it again.':'Test live first: set V~, then click PU + and PU − to check your meter on the proving unit.';
+  if(miss.length){const[k,m]=miss[0];return`Test dead: set ${m==='dc'?'V⎓ DC':'V~ AC'}, then click ${nice(k)}.`+(k==='DC+|DC-'&&s.bus>=30?' The DC bus capacitors are still discharging. Keep the leads on until the CHG light goes out.':'');}
+  if(!STEPS[11][1]())return'Test live again: re-check your meter on the proving unit.';
+  return'Zero energy verified. Press "Begin servicing".';}
+ if(s.phase==='service')return'Service work is under way. When you\'re finished, press "Work complete".';
+ if(!s.clear)return'Before removing anything: tools out, guards back on, everyone clear. Press "Area clear".';
+ if(s.pinned)return'Remove the gravity block from the incline carriage.';
+ if(s.locks.disc.length||s.locks.ups.length||s.locks.air.length)return'With Hand selected, click each locked device to remove your lock and tag.';
+ if(s.door)return'Close the MCP door.';
+ if(!s.rNotify)return'Tell affected employees you\'re re-energizing: press "Notify".';
+ if(s.valve==='closed')return'Open air valve AV-101.';if(s.ups==='off')return'Switch the UPS breaker ON.';if(s.disc==='off')return'Turn DS-101 ON.';
+ return'Press START to put CV-101 back in service.';}
+
+function meterUI(){
+ $$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+ $('#ldR').textContent='Red: '+(S.red?nice(S.red):'—');$('#ldK').textContent='Black: '+(S.black?nice(S.black):'—');
+ $('#lcdMode').textContent={off:'OFF',ac:'V~ AC',dc:'V⎓ DC'}[S.mode];
+ $('#lcdPair').textContent=S.red&&S.black?nice(key(S.red,S.black)):S.red?'need black lead':'no leads';
+ let v='----';if(S.mode!=='off'){v=S.red&&S.black?read():0;v=Math.abs(v)<.5?(S.meterOk?S.ghost:0).toFixed(1):v.toFixed(1);}
+ $('#lcdV').textContent=v;
+ const el=S.offT!=null?(S.simT-S.offT):0;
+ $('#clock').textContent=S.offT!=null?`Time since DS-101 opened (10× speed): ${Math.floor(el/60)}:${String(Math.floor(el%60)).padStart(2,'0')}`:'Sim clock runs 10× so the DC bus discharge takes about 30 seconds.';}
+
+function render(){
+ $('#sc').innerHTML=scene();
+ $('#hint').textContent=hint();$('#hintBar').hidden=S.exp;
+ meterUI();
+ const list=S.phase==='lockout'||S.phase==='service'?STEPS:RSTEPS;
+ $('#steps').innerHTML=list.map(([t,f])=>`<li class="${f()?'d':''}">${esc(t)}</li>`).join('');
+ $('#log').innerHTML=S.log.map(l=>`<div class="${l.c}">${esc(l.t)}</div>`).join('');
+ $('#ppe').textContent=S.ppe?'PPE on ✓ (take off)':'Put on PPE (gloves + face shield)';
+ $('#notify').textContent=S.phase==='lockout'||S.phase==='service'?(S.notified?'Affected employees notified ✓':'Notify affected employees'):(S.rNotify?'Re-energize notice given ✓':'Notify: re-energizing');
+ $('#begin').hidden=S.phase!=='lockout';$('#done').hidden=S.phase!=='service';$('#clear').hidden=S.phase!=='restore';
+ $('#clear').textContent=S.clear?'Area clear ✓':'Area clear: tools out, guards on, people clear';}
+
+function tick(){
+ S.simT+=.2*SPEED;
+ if(S.disc==='off'&&S.offT!=null)S.bus=650*Math.exp(-(S.simT-S.offT)/TAU);
+ if(S.valve==='closed'&&S.dump&&S.psi>0){S.psi*=.75;if(S.psi<.5)S.psi=0;}
+ const n=$('#needle');if(n)n.setAttribute('transform',`rotate(${-135+270*(Math.min(S.psi,120)/120)} 870 196)`);
+ const p=$('#psiT');if(p)p.textContent=S.psi.toFixed(0)+' psi';
+ if(S.red&&S.black&&S.mode!=='off'&&S.phase==='lockout'){const k=key(S.red,S.black),rq=REQ.find(r=>r[0]===k);
+  if(rq&&rq[1]===S.mode&&!S.checks[k]&&Math.abs(read())<30){evaluate(true);render();return;}}
+ if(S._psiDone!==(S.psi<1)||S._live!==(S.bus>50)){S._psiDone=S.psi<1;S._live=S.bus>50;render();return;}
+ meterUI();}
+
+function restart(){S=fresh();seqN=0;log(S.exp?'Expert mode: no hints, and your gear might not be what you expect.':'CV-101 is running. Lock it out for a belt-tracking adjustment.','');render();}
+
+/* ---- wiring ---- */
+const sc=$('#sc');
+sc.addEventListener('click',e=>{const g=e.target.closest('[data-act]');if(g)act(g.dataset.act,g.dataset.t);});
+sc.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const g=e.target.closest('[data-act]');if(g){e.preventDefault();act(g.dataset.act,g.dataset.t);}});
+$$('.tp2').forEach(b=>b.onclick=()=>{if(!S.red||S.black){S.red=b.dataset.t;S.black=null;}else S.black=b.dataset.t;S.ghost=Math.random()*.3;evaluate(false);render();});
+$$('.seg button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;S.ghost=Math.random()*.3;evaluate(false);render();});
+$('#clr').onclick=()=>{S.red=S.black=null;render();};
+$('#spare').onclick=()=>{const bad=Object.entries(S.checks).filter(([,c])=>c.faulty);bad.forEach(([k])=>delete S.checks[k]);
+ if(!S.meterOk){S.meterOk=true;S.proves=[];log('Spare meter in hand. Prove it on the proving unit, then re-test'+(bad.length?' every point you checked with the bad one.':'.'),'warn');}else log('Spare meter swapped in. Prove it before you use it.');S.proves=[];render();};
+$('#ppe').onclick=()=>{S.ppe=!S.ppe;log(S.ppe?'PPE on: voltage-rated gloves and arc-rated face shield.':'PPE removed.',S.ppe?'ok':'warn');render();};
+$('#notify').onclick=()=>{if(S.phase==='restore'){if(!S.rNotify){S.rNotify=true;log('Affected employees told that CV-101 is being re-energized.','ok');}}
+ else if(!S.notified){S.notified=true;log('Affected employees notified that CV-101 is going down for service.','ok');}render();};
+$('#begin').onclick=begin;
+$('#done').onclick=()=>{S.phase='restore';log('Work complete. Restore CV-101 in the right order.','');render();};
+$('#clear').onclick=()=>{if(!S.clear){S.clear=true;log('Area checked: tools out, guards on, everyone clear.','ok');}render();};
+$('#reset').onclick=restart;$('#mode').onchange=restart;
+// lock removal in restore: Hand + click on locked device
+const _act=act;act=function(a,t){const tool=$('input[name=tool]:checked').value;
+ if(S.phase==='restore'&&tool==='hand'&&{disc:1,ups:1,air:1}[a]&&S.locks[a].length){removeLocks(a);return render();}
+ if(S.phase==='lockout'&&tool==='hand'&&{disc:1,ups:1,air:1}[a]&&S.locks[a].includes('tag')&&!blocked(a)){log('A tag alone doesn\'t stop anyone from operating this.','warn');}
+ return _act(a,t);};
+restart();setInterval(tick,200);
+}
+</script>
+</body>
+</html>
